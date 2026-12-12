@@ -42,46 +42,123 @@ index 544668d..7cffcbc 100644
  const MESSAGE_LIMIT = 240
  const BUILTIN_SOUNDS: Record<AttentionSoundName, string> = {
 diff --git a/packages/tui/src/component/logo.tsx b/packages/tui/src/component/logo.tsx
-index 2c3abc3..1aea04a 100644
+index 2c3abc3..9c3b2d5 100644
 --- a/packages/tui/src/component/logo.tsx
 +++ b/packages/tui/src/component/logo.tsx
-@@ -8,6 +8,7 @@ import { go, logo } from "../logo"
+@@ -1,78 +1,46 @@
+-import { RGBA, TextAttributes } from "@opentui/core"
+-import { For, type JSX } from "solid-js"
++import { TextAttributes } from "@opentui/core"
++import { For } from "solid-js"
+ import { useTerminalDimensions } from "@opentui/solid"
+ import { useTheme } from "../context/theme"
+-import { tint } from "../theme/color"
+-import { go, logo } from "../logo"
+ 
  export function Logo() {
    const theme = useTheme()
    const dimensions = useTerminalDimensions()
 +  const accent = () => theme.text.action?.primary?.selected ?? theme.text.base
  
-   const renderLine = (line: string, fg: RGBA, bold: boolean): JSX.Element[] => {
-     const shadow = tint(theme.background.base, fg, 0.25)
-@@ -53,7 +54,7 @@ export function Logo() {
-     <box>
-       {dimensions().height < 12 ? null : dimensions().width < 22 ? (
-         <For each={go.right.slice(1)}>
+-  const renderLine = (line: string, fg: RGBA, bold: boolean): JSX.Element[] => {
+-    const shadow = tint(theme.background.base, fg, 0.25)
+-    const attrs = bold ? TextAttributes.BOLD : undefined
+-    return Array.from(line).map((char) => {
+-      if (char === "_") {
+-        return (
+-          <text fg={fg} bg={shadow} attributes={attrs} selectable={false}>
+-            {" "}
+-          </text>
+-        )
+-      }
+-      if (char === "^") {
+-        return (
+-          <text fg={fg} bg={shadow} attributes={attrs} selectable={false}>
+-            ▀
+-          </text>
+-        )
+-      }
+-      if (char === "~") {
+-        return (
+-          <text fg={shadow} attributes={attrs} selectable={false}>
+-            ▀
+-          </text>
+-        )
+-      }
+-      if (char === ",") {
+-        return (
+-          <text fg={shadow} attributes={attrs} selectable={false}>
+-            ▄
+-          </text>
+-        )
+-      }
+-      return (
+-        <text fg={fg} attributes={attrs} selectable={false}>
+-          {char}
+-        </text>
+-      )
+-    })
+-  }
++  const spark = ["  ▀█▀  ", "█  █  █", "▀▀▀█▀▀▀", "█  █  █", "  ▄█▄  "]
+ 
+   return (
+-    <box>
+-      {dimensions().height < 12 ? null : dimensions().width < 22 ? (
+-        <For each={go.right.slice(1)}>
 -          {(line) => <box flexDirection="row">{renderLine(line, theme.text.base, true)}</box>}
-+          {(line) => <box flexDirection="row">{renderLine(line, accent(), true)}</box>}
-         </For>
-       ) : dimensions().width < 44 ? (
-         <>
-@@ -61,7 +62,7 @@ export function Logo() {
-             {(line) => <box flexDirection="row">{renderLine(line, theme.text.muted, false)}</box>}
-           </For>
-           <For each={logo.right}>
+-        </For>
+-      ) : dimensions().width < 44 ? (
+-        <>
+-          <For each={logo.left.slice(1)}>
+-            {(line) => <box flexDirection="row">{renderLine(line, theme.text.muted, false)}</box>}
+-          </For>
+-          <For each={logo.right}>
 -            {(line) => <box flexDirection="row">{renderLine(line, theme.text.base, true)}</box>}
-+            {(line) => <box flexDirection="row">{renderLine(line, accent(), true)}</box>}
-           </For>
-         </>
+-          </For>
+-        </>
++    <box flexDirection="column" alignItems="center">
++      {dimensions().width < 36 ? (
++        <box flexDirection="row" gap={1}>
++          <text fg={accent()} attributes={TextAttributes.BOLD} selectable={false}>
++            ✻
++          </text>
++          <text fg={accent()} attributes={TextAttributes.BOLD} selectable={false}>
++            PixCode
++          </text>
++        </box>
        ) : (
-@@ -69,7 +70,7 @@ export function Logo() {
-           {(line, index) => (
-             <box flexDirection="row" gap={1}>
-               <box flexDirection="row">{renderLine(line, theme.text.muted, false)}</box>
+-        <For each={logo.left}>
+-          {(line, index) => (
+-            <box flexDirection="row" gap={1}>
+-              <box flexDirection="row">{renderLine(line, theme.text.muted, false)}</box>
 -              <box flexDirection="row">{renderLine(logo.right[index()], theme.text.base, true)}</box>
-+              <box flexDirection="row">{renderLine(logo.right[index()], accent(), true)}</box>
-             </box>
-           )}
-         </For>
+-            </box>
+-          )}
+-        </For>
++        <box flexDirection="row" gap={2} alignItems="center">
++          <box flexDirection="column">
++            <For each={spark}>
++              {(line) => (
++                <text fg={accent()} attributes={TextAttributes.BOLD} selectable={false}>
++                  {line}
++                </text>
++              )}
++            </For>
++          </box>
++          <box flexDirection="column">
++            <text fg={accent()} attributes={TextAttributes.BOLD} selectable={false}>
++              PixCode
++            </text>
++            <text fg={theme.text.muted} selectable={false}>
++              your AI coding agent
++            </text>
++          </box>
++        </box>
+       )}
+     </box>
+   )
 diff --git a/packages/tui/src/logo.ts b/packages/tui/src/logo.ts
-index 8c570fb..2222671 100644
+index 8c570fb..f78504b 100644
 --- a/packages/tui/src/logo.ts
 +++ b/packages/tui/src/logo.ts
 @@ -1,9 +1,19 @@
@@ -90,9 +167,9 @@ index 8c570fb..2222671 100644
 -  right: ["             ▄     ", "█▀▀▀ █▀▀█ █▀▀█ █▀▀█", "█___ █__█ █__█ █^^^", "▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀"],
 +  left: [
 +    "                   ",
-+    "█▀▀█ ▀██▀ █  █     ",
-+    "█__█ _██_ ▀▄▄▀     ",
-+    "▀▀▀▀ ▀▀▀▀ ▀  ▀     ",
++    "█▀▀█  ▀█▀ █  █     ",
++    "█__█  _█_ _██_     ",
++    "▀▀▀▀  ▀▀▀ ▀  ▀     ",
 +  ],
 +  right: [
 +    "             ▄     ",
@@ -106,7 +183,7 @@ index 8c570fb..2222671 100644
 -  left: ["    ", "█▀▀▀", "█_^█", "▀▀▀▀"],
 -  right: ["    ", "█▀▀█", "█__█", "▀▀▀▀"],
 +  left: ["    ", "█▀▀█", "█__█", "▀▀▀▀"],
-+  right: ["    ", "█  █", "▀▄▄▀", "▀  ▀"],
++  right: ["    ", "█▀▀▀", "█___", "▀▀▀▀"],
  }
 diff --git a/packages/tui/src/routes/home.tsx b/packages/tui/src/routes/home.tsx
 index 71e7b64..3700da8 100644
@@ -135,19 +212,55 @@ index 71e7b64..3700da8 100644
          <box width="100%" maxWidth={75} zIndex={1000} paddingTop={1} flexShrink={0} position="relative">
            <Prompt ref={bind} placeholders={placeholder} disabled={forms().length > 0} />
 diff --git a/packages/tui/src/util/presentation.ts b/packages/tui/src/util/presentation.ts
-index d6416a0..100b5b3 100644
+index d6416a0..56a2051 100644
 --- a/packages/tui/src/util/presentation.ts
 +++ b/packages/tui/src/util/presentation.ts
-@@ -33,10 +33,10 @@ export function epilogue(input: { readonly session?: SessionEpilogue; readonly u
-     ...wordmark("  "),
+@@ -1,42 +1,23 @@
+-import { logo } from "../logo"
++export type SessionEpilogue = { readonly title: string; readonly sessionID?: string }
+ 
+ const reset = "\x1b[0m"
+ const bold = "\x1b[1m"
+ const dim = "\x1b[90m"
+-
+-function wordmark(pad = "") {
+-  const draw = (line: string, fg: string, shadow: string, bg: string) =>
+-    [...line]
+-      .map((char) => {
+-        if (char === "_") return `${bg} ${reset}`
+-        if (char === "^") return `${fg}${bg}▀${reset}`
+-        if (char === "~") return `${shadow}▀${reset}`
+-        if (char === " ") return " "
+-        return `${fg}${char}${reset}`
+-      })
+-      .join("")
+-
+-  return logo.left.map((line, index) => {
+-    const left = draw(line, dim, "\x1b[38;5;235m", "\x1b[48;5;235m")
+-    const right = draw(logo.right[index] ?? "", reset, "\x1b[38;5;238m", "\x1b[48;5;238m")
+-    return `${pad}${left} ${right}`
+-  })
+-}
+-
+-export type SessionEpilogue = { readonly title: string; readonly sessionID?: string }
++const coral = "\x1b[38;2;218;113;81m"
+ 
+ // Printed after the TUI closes.
+ export function epilogue(input: { readonly session?: SessionEpilogue; readonly updatedVersion?: string }) {
+   if (!input.session && !input.updatedVersion) return
+   const row = (label: string, value: string) => `  ${dim}${label.padEnd(10, " ")}${reset}${bold}${value}${reset}`
+   return [
+-    ...wordmark("  "),
      "",
++    `  ${coral}✻${reset} ${bold}PixCode${reset}`,
      ...(input.updatedVersion
 -      ? [`  ${dim}Run ${reset}${bold}opencode${reset}${dim} to use ${reset}${bold}${input.updatedVersion}${reset}`, ""]
-+      ? [`  ${dim}Run ${reset}${bold}pixcode${reset}${dim} to use ${reset}${bold}${input.updatedVersion}${reset}`, ""]
++      ? [`  ${dim}Run ${reset}${bold}pixcode${reset}${dim} to use ${reset}${bold}${input.updatedVersion}${reset}`]
        : []),
      ...(input.session
 -      ? [row("Session", input.session.title), row("Continue", `opencode -s ${input.session.sessionID}`), ""]
-+      ? [row("Session", input.session.title), row("Continue", `pixcode -s ${input.session.sessionID}`), ""]
++      ? ["", row("Session", input.session.title), row("Continue", `pixcode -s ${input.session.sessionID}`)]
        : []),
++    "",
    ].join("\n")
  }
