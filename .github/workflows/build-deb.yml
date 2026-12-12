@@ -1,0 +1,114 @@
+name: Build PixCode Termux .deb (arm32 + arm64)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - termux_arch: arm
+            dpkg_arch: arm
+          - termux_arch: aarch64
+            dpkg_arch: aarch64
+
+    name: build-${{ matrix.termux_arch }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Load pinned versions
+        run: grep -E '^[A-Za-z_][A-Za-z0-9_]*=' versions.env >> "$GITHUB_ENV"
+
+      - name: Install system tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg binutils xz-utils curl unzip
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Zig
+        run: |
+          curl -fL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          tar -xJf zig.tar.xz
+          echo "${PWD}/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Locate Android NDK
+        run: |
+          NDK_DIR=""
+          if [ -d /usr/local/lib/android/sdk/ndk ]; then
+            for candidate in /usr/local/lib/android/sdk/ndk/27.* /usr/local/lib/android/sdk/ndk/28.* /usr/local/lib/android/sdk/ndk/29.*; do
+              if [ -d "$candidate/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi/${ANDROID_API}" ]; then
+                NDK_DIR="$candidate"
+                break
+              fi
+            done
+          fi
+          if [ -z "$NDK_DIR" ]; then
+            echo "Android NDK r27-r29 not preinstalled; downloading NDK r27c LTS..."
+            curl -fL "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip" -o /tmp/ndk.zip
+            unzip -q /tmp/ndk.zip -d /tmp/ndk
+            NDK_DIR="/tmp/ndk/android-ndk-r27c"
+            rm -f /tmp/ndk.zip
+          fi
+          echo "Using Android NDK: $NDK_DIR"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build PixCode + OpenTUI Termux .deb (${{ matrix.termux_arch }})
+        env:
+          TERMUX_ARCH: ${{ matrix.termux_arch }}
+        run: |
+          sh scripts/build-all.sh
+
+      - name: Verify package contents
+        env:
+          TERMUX_ARCH: ${{ matrix.termux_arch }}
+          DPKG_ARCH: ${{ matrix.dpkg_arch }}
+        run: |
+          DEB="out/pixcode_${OPENCODE_VERSION}-${PACKAGE_REVISION}_${DPKG_ARCH}.deb"
+          dpkg-deb --info "$DEB"
+          dpkg-deb --contents "$DEB" | head -40
+          (cd out && sha256sum "$(basename "$DEB")" > "$(basename "$DEB").sha256")
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixcode-termux-${{ matrix.dpkg_arch }}-deb
+          path: |
+            out/pixcode_*_${{ matrix.dpkg_arch }}.deb
+            out/pixcode_*_${{ matrix.dpkg_arch }}.deb.sha256
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -lh dist/
+
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/pixcode_*.deb
+            dist/pixcode_*.deb.sha256
