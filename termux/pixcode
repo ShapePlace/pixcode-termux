@@ -1,0 +1,132 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Native Termux launcher for PixCode (OpenCode-based, with OpenTUI) on Android ARM (32/64-bit).
+# Tuned for older Android devices with limited RAM.
+set -eu
+
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+NODE="${PIXCODE_NODE_BIN:-${OPENCODE_NODE_BIN:-$PREFIX/bin/node}}"
+HERE="$PREFIX/lib/pixcode"
+
+# Detect device ABI for the correct OpenTUI native library
+ARCH="$(uname -m 2>/dev/null || echo unknown)"
+case "$ARCH" in
+  aarch64|arm64)
+    NATIVE_LIB="$HERE/assets/@opentui/core-android-arm64/libopentui.so"
+    ;;
+  armv7*|armv8l|arm)
+    NATIVE_LIB="$HERE/assets/@opentui/core-android-arm/libopentui.so"
+    ;;
+  *)
+    NATIVE_LIB="$HERE/assets/@opentui/core-android-arm/libopentui.so"
+    ;;
+esac
+
+if [ ! -x "$NODE" ]; then
+  echo "Error: Node.js not found at $NODE. Install it with: pkg install nodejs" >&2
+  exit 127
+fi
+
+# Detect Node.js FFI and system CA flag support
+HAS_FFI=0
+NODE_FLAGS=""
+if "$NODE" --experimental-ffi -e "" >/dev/null 2>&1; then
+  HAS_FFI=1
+  NODE_FLAGS="$NODE_FLAGS --experimental-ffi"
+fi
+if "$NODE" --use-system-ca -e "" >/dev/null 2>&1; then
+  NODE_FLAGS="$NODE_FLAGS --use-system-ca"
+fi
+
+# Cap V8 old-space heap to stay within device RAM budget.
+# Auto-tune based on device MemTotal, or override via PIXCODE_MAX_OLD_SPACE_SIZE=<MB>.
+if [ -n "${PIXCODE_MAX_OLD_SPACE_SIZE:-${OPENCODE_MAX_OLD_SPACE_SIZE:-}}" ]; then
+  MAX_HEAP="${PIXCODE_MAX_OLD_SPACE_SIZE:-$OPENCODE_MAX_OLD_SPACE_SIZE}"
+else
+  MEM_KB="$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)"
+  case "$ARCH" in
+    aarch64|arm64)
+      if [ "${MEM_KB:-0}" -gt 5200000 ]; then
+        MAX_HEAP=1536
+      elif [ "${MEM_KB:-0}" -gt 3100000 ]; then
+        MAX_HEAP=1024
+      else
+        MAX_HEAP=768
+      fi
+      ;;
+    *)
+      if [ "${MEM_KB:-0}" -gt 0 ] && [ "$MEM_KB" -lt 1800000 ]; then
+        MAX_HEAP=384
+      elif [ "${MEM_KB:-0}" -gt 3100000 ]; then
+        MAX_HEAP=768
+      else
+        MAX_HEAP=512
+      fi
+      ;;
+  esac
+fi
+NODE_FLAGS="$NODE_FLAGS --max-old-space-size=$MAX_HEAP --disable-warning=ExperimentalWarning"
+
+# Android 7.1.1+ compatibility: ensure Termux temp dir and fresh Mozilla CA bundle are used.
+export TMPDIR="${TMPDIR:-$PREFIX/tmp}"
+if [ -r "$PREFIX/etc/tls/cert.pem" ]; then
+  export SSL_CERT_FILE="${SSL_CERT_FILE:-$PREFIX/etc/tls/cert.pem}"
+  export NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-$PREFIX/etc/tls/cert.pem}"
+fi
+
+# Detect whether the invocation will launch the interactive TUI frontend
+WANTS_TUI=1
+HAS_SERVER_OR_STANDALONE=0
+FIRST_POS=""
+for arg in "$@"; do
+  case "$arg" in
+    --help|-h|--version|-v|--completions|--completions=*)
+      WANTS_TUI=0
+      ;;
+    --server|--server=*|--standalone)
+      HAS_SERVER_OR_STANDALONE=1
+      ;;
+    -*)
+      ;;
+    *)
+      if [ -z "$FIRST_POS" ]; then
+        FIRST_POS="$arg"
+      fi
+      ;;
+  esac
+done
+
+case "$FIRST_POS" in
+  serve|service|run|models|auth|login|mcp|plugin|session|stats|api|acp|debug|machine|pair|reload|upgrade|update|uninstall|mini)
+    WANTS_TUI=0
+    ;;
+esac
+
+if [ "$WANTS_TUI" -eq 1 ] && [ "$HAS_FFI" -eq 0 ]; then
+  echo "Error: PixCode TUI requires Node.js >= 26.4.0 with --experimental-ffi support." >&2
+  echo "Current Node.js: $("$NODE" -v 2>/dev/null || echo unknown)" >&2
+  echo "Run: pkg update && pkg upgrade nodejs" >&2
+  echo "Tip: You can still run headless mode with: pixcode serve --port 4096" >&2
+  exit 1
+fi
+
+# Point OpenTUI directly at the cross-compiled Android Bionic shared library
+if [ -f "$NATIVE_LIB" ]; then
+  export OPENTUI_LIB_PATH="${OPENTUI_LIB_PATH:-$NATIVE_LIB}"
+fi
+
+# Disable optional native desktop modules that have no android-arm prebuilds
+export OPENCODE_DISABLE_FILEWATCHER="${OPENCODE_DISABLE_FILEWATCHER:-1}"
+export OPENCODE_DISABLE_FFF="${OPENCODE_DISABLE_FFF:-1}"
+export OPENCODE_DISABLE_AUTOUPDATE="${OPENCODE_DISABLE_AUTOUPDATE:-1}"
+export COLORTERM="${COLORTERM:-truecolor}"
+
+# Default to --standalone when launching the TUI on Android so only ONE Node.js
+# process runs instead of two (saves RAM on limited devices).
+# Set PIXCODE_TERMUX_STANDALONE=0 to use the background daemon mode instead.
+if [ "$WANTS_TUI" -eq 1 ] && [ "$HAS_SERVER_OR_STANDALONE" -eq 0 ] && [ "${PIXCODE_TERMUX_STANDALONE:-${OPENCODE_TERMUX_STANDALONE:-1}}" != "0" ]; then
+  # shellcheck disable=SC2086
+  exec "$NODE" $NODE_FLAGS "$HERE/opencode.mjs" --standalone "$@"
+fi
+
+# shellcheck disable=SC2086
+exec "$NODE" $NODE_FLAGS "$HERE/opencode.mjs" "$@"
