@@ -13,6 +13,8 @@
 </p>
 
 ---
+### Broken... for now you can use default OpenCode (PixCode broken and needs update. but if you install this open default OpenCode)
+---
 
 ## What is this?
 
