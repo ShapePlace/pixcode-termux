@@ -1,4 +1,4 @@
-youltltltign="center">
+<p align="center">
   <img src="pix.png" width="120" alt="PixCode logo">
 </p>
 
