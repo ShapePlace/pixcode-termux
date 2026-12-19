@@ -81,8 +81,8 @@ This repo is designed to build in GitHub Actions.
 Push a tag:
 
 ```bash
-git tag v2.4.1-3
-git push origin v2.4.1-3
+git tag v2.4.1-x
+git push origin v2.4.1-x
 ```
 
 The workflow will attach both `.deb` files to the GitHub Release.
