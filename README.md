@@ -1,4 +1,4 @@
-<p align="center">
+youltltltign="center">
   <img src="pix.png" width="120" alt="PixCode logo">
 </p>
 
@@ -13,7 +13,7 @@
 </p>
 
 ---
-### Broken... for now you can use default OpenCode (PixCode broken and needs update. but if you install this open default OpenCode)
+### Broken... for now you can use default OpenCode (PixCode broken and needs update. But if you install it, a simple opencode interface will open)
 ---
 
 ## What is this?
