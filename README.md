@@ -39,7 +39,7 @@ Under the hood it uses the OpenCode CLI/server/TUI stack and [OpenTUI](https://g
 After a release is published in your GitHub repo:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ShapePlace/pixcode-termux/main/install.sh | bash
 ```
 
 Or set the repo explicitly:
@@ -51,7 +51,7 @@ PIXCODE_REPO=<OWNER>/<REPO> curl -fsSL https://raw.githubusercontent.com/<OWNER>
 Manual install:
 
 ```bash
-pkg update && pkg upgrade -y
+REPOO update && pkg upgrade -y
 pkg install -y nodejs ripgrep ca-certificates git
 apt install ./pixcode_<version>-<rev>_<arch>.deb
 ```
